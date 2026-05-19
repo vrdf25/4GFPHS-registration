@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conference Registration Form</title>
+<script>
+// =============================================
+// Pure-JS DOCX generator (zero dependencies)
+// =============================================
+var PureDocx = (function() {
+
+  function crc32(buf) {
+    var table = new Uint32Array(256);
+    for (var i = 0; i < 256; i++) {
+      var c = i;
+      for (var j = 0; j < 8; j++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      table[i] = c;
+    }
+    var crc = 0xFFFFFFFF;
+    for (var k = 0; k < buf.length; k++) crc = table[(crc ^ buf[k]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function strToBytes(str) { return new TextEncoder().encode(str); }
+
+  function buildZip(files) {
+    var centralHeaders = [];
+    var offset = 0;
+    var pieces = [];
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      var nameBytes = strToBytes(f.name);
+      var crc = crc32(f.data);
+      var size = f.data.length;
+      var lh = new Uint8Array(30 + nameBytes.length);
+      var dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true);
+      dv.setUint16(8, 0, true);
+      dv.setUint32(14, crc, true);
+      dv.setUint32(18, size, true);
+      dv.setUint32(22, size, true);
+      dv.setUint16(26, nameBytes.length, true);
+      lh.set(nameBytes, 30);
+      pieces.push(lh);
+      pieces.push(f.data);
+      var ch = new Uint8Array(46 + nameBytes.length);
+      var cdv = new DataView(ch.buffer);
+      cdv.setUint32(0, 0x02014b50, true);
+      cdv.setUint16(4, 20, true);
+      cdv.setUint16(6, 20, true);
+      cdv.setUint32(16, crc, true);
+      cdv.setUint32(20, size, true);
+      cdv.setUint32(24, size, true);
+      cdv.setUint16(28, nameBytes.length, true);
+      cdv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      centralHeaders.push(ch);
+      offset += lh.length + f.data.length;
+    }
+    var centralStart = offset;
+    var centralSize = 0;
+    for (var c = 0; c < centralHeaders.length; c++) {
+      pieces.push(centralHeaders[c]);
+      centralSize += centralHeaders[c].length;
+    }
+    var eocd = new Uint8Array(22);
+    var ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, centralStart, true);
+    pieces.push(eocd);
+    var totalLen = 0;
+    for (var p = 0; p < pieces.length; p++) totalLen += pieces[p].length;
+    var result = new Uint8Array(totalLen);
+    var pos = 0;
+    for (var q = 0; q < pieces.length; q++) { result.set(pieces[q], pos); pos += pieces[q].length; }
+    return result;
+  }
+
+  function esc(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function textToRuns(text, props) {
+    props = props || {};
+    var fontXml = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
+    var sizeXml = '<w:sz w:val="' + (props.size || 24) + '"/><w:szCs w:val="' + (props.size || 24) + '"/>';
+    var boldXml = props.bold ? '<w:b/><w:bCs/>' : '';
+    var italicBaseXml = props.italics ? '<w:i/><w:iCs/>' : '';
+    var supXml = props.superScript ? '<w:vertAlign w:val="superscript"/>' : '';
+    var regex = /\*([^*]+)\*/g;
+    var runs = '';
+    var last = 0;
+    var match;
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > last) {
+        var chunk = text.slice(last, match.index);
+        runs += '<w:r><w:rPr>' + fontXml + sizeXml + boldXml + italicBaseXml + supXml + '</w:rPr><w:t xml:space="preserve">' + esc(chunk) + '</w:t></w:r>';
+      }
+      runs += '<w:r><w:rPr>' + fontXml + sizeXml + boldXml + '<w:i/><w:iCs/>' + supXml + '</w:rPr><w:t xml:space="preserve">' + esc(match[1]) + '</w:t></w:r>';
+      last = regex.lastIndex;
+    }
+    if (last < text.length) {
+      var rest = text.slice(last);
+      runs += '<w:r><w:rPr>' + fontXml + sizeXml + boldXml + italicBaseXml + supXml + '</w:rPr><w:t xml:space="preserve">' + esc(rest) + '</w:t></w:r>';
+    }
+    return runs;
+  }
+
+  function para(runs, opts) {
+    opts = opts || {};
+    var align = opts.align ? '<w:jc w:val="' + opts.align + '"/>' : '';
+    var spacing = '';
+    if (opts.spaceBefore || opts.spaceAfter) {
+      spacing = '<w:spacing' + (opts.spaceBefore ? ' w:before="' + opts.spaceBefore + '"' : '') + (opts.spaceAfter ? ' w:after="' + opts.spaceAfter + '"' : '') + '/>';
+    }
+    return '<w:p><w:pPr>' + align + spacing + '</w:pPr>' + runs + '</w:p>';
+  }
+
+  function run(text, props) { return textToRuns(text, props); }
+
+  function generate(data) {
+    var authorXml = '';
+    for (var i = 0; i < data.authors.length; i++) {
+      if (i > 0) authorXml += run(', ', { size: 24 });
+      authorXml += run(data.authors[i].name, { size: 24 });
+      var sups = data.authors[i].affNums.map(function(n) { return n + 1; }).join(',');
+      var corr = data.authors[i].isCorresponding ? '*' : '';
+      if (sups || corr) authorXml += run(sups + corr, { size: 18, superScript: true });
+    }
+    var affXml = '';
+    for (var j = 0; j < data.affiliations.length; j++) {
+      if (j > 0) affXml += run('; ', { size: 20 });
+      affXml += run(String(j + 1), { size: 16, superScript: true });
+      affXml += run(data.affiliations[j].text, { size: 20 });
+    }
+    var titleRuns = textToRuns(data.title, { size: 28, bold: true });
+
+    // Corresponding author line
+    var corrPara = '';
+    if (data.correspondingEmail) {
+      corrPara = para(run('*Corresponding author: ' + data.correspondingEmail, { size: 20, italics: true }), { align: 'center', spaceAfter: 360 });
+    }
+
+    var body =
+      para(titleRuns, { align: 'center', spaceAfter: 200 }) +
+      para(authorXml, { align: 'center', spaceAfter: 80 }) +
+      para(affXml, { align: 'center', spaceAfter: (data.correspondingEmail ? 80 : 360) }) +
+      corrPara +
+      para(run('Abstract', { size: 24, bold: true }), { align: 'center', spaceBefore: 200, spaceAfter: 120 }) +
+      para(textToRuns(data.abstractEN, { size: 24 }), { align: 'both', spaceAfter: 200 }) +
+      para(run('Keywords: ', { size: 24, bold: true }) + run(data.keywords.join('; '), { size: 24, italics: true }), { spaceAfter: 200 });
+
+    var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" mc:Ignorable="w14 wp14">' +
+      '<w:body>' + body +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>' +
+      '</w:body></w:document>';
+
+    var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+    var wordRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+
+    var zipData = buildZip([
+      { name: '[Content_Types].xml', data: strToBytes(contentTypes) },
+      { name: '_rels/.rels', data: strToBytes(rels) },
+      { name: 'word/_rels/document.xml.rels', data: strToBytes(wordRels) },
+      { name: 'word/document.xml', data: strToBytes(documentXml) }
+    ]);
+    return new Blob([zipData], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  return { generate: generate };
+})();
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --primary: #1B4965; --primary-light: #5FA8D3; --accent: #62B6CB;
+    --accent-warm: #BEE9E8; --bg: #F7F9FC; --card: #FFFFFF;
+    --text: #1a1a2e; --text-muted: #6b7280; --border: #E2E8F0;
+    --error: #DC2626; --success: #059669; --radius: 12px;
+  }
+  body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; padding: 20px; }
+  .form-container { max-width: 720px; margin: 0 auto; }
+  .form-header { text-align: center; padding: 40px 30px 30px; background: linear-gradient(135deg, var(--primary) 0%, #2D6A8E 100%); border-radius: var(--radius) var(--radius) 0 0; color: white; position: relative; overflow: hidden; }
+  .form-header::before { content: ''; position: absolute; top: -50%; right: -20%; width: 300px; height: 300px; border-radius: 50%; background: rgba(255,255,255,0.05); }
+  .form-header h1 { font-size: 1.6em; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .form-header p { font-size: 0.9em; opacity: 0.85; font-weight: 300; }
+  .form-body { background: var(--card); padding: 36px 32px; border-radius: 0 0 var(--radius) var(--radius); box-shadow: 0 4px 24px rgba(0,0,0,0.06); }
+  .steps-indicator { display: flex; justify-content: center; gap: 8px; margin-bottom: 32px; }
+  .step-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); transition: all 0.3s; }
+  .step-dot.active { background: var(--primary); width: 32px; border-radius: 5px; }
+  .step-dot.completed { background: var(--accent); }
+  .form-section { display: none; animation: fadeIn 0.4s ease; }
+  .form-section.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .section-title { font-size: 1.15em; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+  .section-subtitle { font-size: 0.82em; color: var(--text-muted); margin-bottom: 24px; line-height: 1.5; }
+  .field-group { margin-bottom: 20px; }
+  .field-group label { display: block; font-size: 0.85em; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .field-group label .required { color: var(--error); }
+  .field-group .note { font-size: 0.78em; color: var(--text-muted); margin-top: 4px; line-height: 1.5; font-weight: 400; }
+  .field-group input[type="text"], .field-group input[type="email"], .field-group select, .field-group textarea {
+    width: 100%; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 8px;
+    font-family: inherit; font-size: 0.9em; color: var(--text); background: #FAFBFC;
+    transition: border-color 0.2s, box-shadow 0.2s; outline: none;
+  }
+  .field-group input:focus, .field-group select:focus, .field-group textarea:focus { border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(95,168,211,0.15); background: white; }
+  .field-group textarea { resize: vertical; min-height: 120px; }
+  .field-group input.error, .field-group select.error, .field-group textarea.error { border-color: var(--error); box-shadow: 0 0 0 3px rgba(220,38,38,0.1); }
+  .error-msg { color: var(--error); font-size: 0.78em; margin-top: 4px; display: none; }
+  .field-group select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%236b7280' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px;
+  }
+  .radio-cards { display: flex; flex-direction: column; gap: 10px; }
+  .radio-card { border: 1.5px solid var(--border); border-radius: 10px; padding: 14px 16px; cursor: pointer; transition: all 0.2s; display: flex; align-items: flex-start; gap: 12px; background: #FAFBFC; }
+  .radio-card:hover { border-color: var(--primary-light); background: white; }
+  .radio-card.selected { border-color: var(--primary); background: rgba(27,73,101,0.03); box-shadow: 0 0 0 3px rgba(27,73,101,0.08); }
+  .radio-card input[type="radio"] { margin-top: 3px; accent-color: var(--primary); }
+  .radio-card .card-label { font-weight: 600; font-size: 0.9em; }
+  .radio-card .card-desc { font-size: 0.78em; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+  .upload-zone { border: 2px dashed var(--border); border-radius: 10px; padding: 24px; text-align: center; cursor: pointer; transition: all 0.2s; background: #FAFBFC; }
+  .upload-zone:hover { border-color: var(--primary-light); background: rgba(95,168,211,0.04); }
+  .upload-zone.has-file { border-color: var(--success); background: rgba(5,150,105,0.04); }
+  .upload-zone .upload-icon { font-size: 1.5em; margin-bottom: 6px; }
+  .upload-zone .upload-text { font-size: 0.85em; color: var(--text-muted); }
+  .upload-zone .file-name { font-size: 0.85em; font-weight: 600; color: var(--success); margin-top: 4px; }
+  .upload-zone input[type="file"] { display: none; }
+  .author-row, .affiliation-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .author-row input, .affiliation-row input { flex: 1; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 0.88em; outline: none; background: #FAFBFC; transition: border-color 0.2s; }
+  .author-row input:focus, .affiliation-row input:focus { border-color: var(--primary-light); background: white; }
+  .author-row .aff-tags { display: flex; gap: 4px; flex-wrap: wrap; min-width: 60px; }
+  .aff-tag { background: var(--accent-warm); color: var(--primary); font-size: 0.72em; font-weight: 600; padding: 2px 7px; border-radius: 4px; cursor: pointer; user-select: none; transition: all 0.15s; }
+  .aff-tag.selected { background: var(--primary); color: white; }
+  .btn-icon { width: 32px; height: 32px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1em; flex-shrink: 0; transition: all 0.2s; }
+  .btn-add { background: var(--accent-warm); color: var(--primary); }
+  .btn-add:hover { background: var(--accent); color: white; }
+  .btn-remove { background: #FEE2E2; color: var(--error); }
+  .btn-remove:hover { background: #FECACA; }
+  .btn-corr { background: #FAFBFC; color: #CBD5E1; border: 1.5px solid var(--border); font-size: 1.1em; }
+  .btn-corr:hover { color: #F59E0B; border-color: #F59E0B; }
+  .btn-corr.active { background: #FFFBEB; color: #F59E0B; border-color: #F59E0B; }
+  .abstract-editor textarea { width: 100%; min-height: 160px; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 0.88em; line-height: 1.65; outline: none; background: #FAFBFC; resize: vertical; transition: border-color 0.2s; }
+  .abstract-editor textarea:focus { border-color: var(--primary-light); background: white; }
+  .abstract-toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+  .italic-btn { background: none; border: 1.5px solid var(--border); border-radius: 6px; padding: 4px 10px; font-style: italic; font-family: inherit; font-size: 0.82em; cursor: pointer; color: var(--text-muted); transition: all 0.2s; }
+  .italic-btn:hover { border-color: var(--primary-light); color: var(--primary); }
+  .word-count { font-size: 0.78em; color: var(--text-muted); }
+  .word-count.over { color: var(--error); font-weight: 600; }
+  .preview-box { border: 1.5px solid var(--border); border-radius: 8px; padding: 16px; margin-top: 12px; background: #FAFBFC; font-size: 0.85em; line-height: 1.7; max-height: 200px; overflow-y: auto; }
+  .preview-box .preview-title { font-size: 0.75em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 8px; }
+  .keywords-input { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px; min-height: 42px; background: #FAFBFC; cursor: text; transition: border-color 0.2s; }
+  .keywords-input:focus-within { border-color: var(--primary-light); background: white; }
+  .keyword-tag { background: var(--accent-warm); color: var(--primary); padding: 3px 10px; border-radius: 20px; font-size: 0.82em; font-weight: 500; display: flex; align-items: center; gap: 5px; }
+  .keyword-tag .remove-kw { cursor: pointer; font-size: 1.1em; opacity: 0.6; transition: opacity 0.15s; }
+  .keyword-tag .remove-kw:hover { opacity: 1; }
+  .keywords-input input { border: none; outline: none; font-family: inherit; font-size: 0.88em; background: transparent; flex: 1; min-width: 80px; }
+  .checkbox-group { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; background: rgba(27,73,101,0.03); border-radius: 10px; border: 1.5px solid var(--border); margin-top: 16px; }
+  .checkbox-group input[type="checkbox"] { margin-top: 3px; accent-color: var(--primary); flex-shrink: 0; }
+  .checkbox-group label { font-size: 0.82em; line-height: 1.5; color: var(--text); cursor: pointer; }
+  .btn-row { display: flex; justify-content: space-between; margin-top: 28px; gap: 12px; }
+  .btn { padding: 12px 28px; border-radius: 8px; font-family: inherit; font-weight: 600; font-size: 0.9em; cursor: pointer; transition: all 0.2s; border: none; }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: #153D55; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-secondary { background: transparent; color: var(--primary); border: 1.5px solid var(--border); }
+  .btn-secondary:hover { background: #F1F5F9; }
+  .btn-generate { background: var(--accent); color: white; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-generate:hover { background: #4FA5BA; }
+  .confirmation-screen { display: none; text-align: center; padding: 40px 20px; animation: fadeIn 0.4s ease; }
+  .confirmation-screen .check-circle { width: 64px; height: 64px; border-radius: 50%; background: rgba(5,150,105,0.1); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; font-size: 1.8em; }
+  .confirmation-screen h2 { font-size: 1.3em; color: var(--primary); margin-bottom: 8px; }
+  .confirmation-screen p { color: var(--text-muted); font-size: 0.9em; }
+  .setup-panel { background: linear-gradient(135deg, #FFF7ED 0%, #FEF3C7 100%); border: 1.5px solid #F59E0B; border-radius: var(--radius); padding: 24px; margin-bottom: 24px; }
+  .setup-panel h3 { font-size: 1em; color: #92400E; margin-bottom: 12px; }
+  .setup-panel ol { padding-left: 20px; font-size: 0.85em; color: #78350F; line-height: 1.8; }
+  .setup-panel code { background: rgba(0,0,0,0.08); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+  .setup-panel .script-box { background: #1a1a2e; color: #E2E8F0; padding: 14px; border-radius: 8px; font-family: 'Courier New', monospace; font-size: 0.78em; line-height: 1.6; margin-top: 12px; overflow-x: auto; white-space: pre; max-height: 300px; overflow-y: auto; }
+  .copy-btn { display: inline-flex; align-items: center; gap: 5px; background: #F59E0B; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-family: inherit; font-size: 0.82em; font-weight: 600; cursor: pointer; margin-top: 8px; transition: background 0.2s; }
+  .copy-btn:hover { background: #D97706; }
+  .toggle-setup { background: none; border: 1.5px solid #F59E0B; color: #92400E; padding: 8px 16px; border-radius: 8px; font-family: inherit; font-size: 0.85em; font-weight: 600; cursor: pointer; margin-bottom: 20px; transition: all 0.2s; }
+  .toggle-setup:hover { background: #FFFBEB; }
+  @media (max-width: 600px) {
+    body { padding: 10px; }
+    .form-body { padding: 24px 18px; }
+    .form-header { padding: 28px 18px 22px; }
+    .form-header h1 { font-size: 1.3em; }
+    .btn { padding: 11px 20px; font-size: 0.85em; }
+    .author-row { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div class="form-container">
+  <button class="toggle-setup" onclick="toggleSetup()">⚙️ Setup Instructions (Admin only — click to show)</button>
+  <div class="setup-panel" id="setupPanel" style="display:none;">
+    <h3>🔧 How to connect this form to Google Sheets</h3>
+    <ol>
+      <li>Open <strong>Google Sheets</strong> → Create a new spreadsheet</li>
+      <li>In Row 1, add headers: <code>Timestamp</code>, <code>Full Name</code>, <code>Email</code>, <code>Affiliation</code>, <code>Subject Area</code>, <code>Participation Type</code>, <code>Registration Category</code>, <code>Title</code>, <code>Authors</code>, <code>Author Affiliations</code>, <code>Corresponding Author</code>, <code>Abstract</code>, <code>Keywords</code>, <code>File Code</code>, <code>Confirmation</code></li>
+      <li>Go to <strong>Extensions → Apps Script</strong></li>
+      <li>Delete the existing code and paste the script below</li>
+      <li>Click <strong>Deploy → New deployment → Web app</strong></li>
+      <li>Set <em>Execute as</em>: <strong>Me</strong>, <em>Who has access</em>: <strong>Anyone</strong></li>
+      <li>Copy the <strong>Web app URL</strong> and paste it below</li>
+      <li>Create a <strong>Google Drive folder</strong> for uploads and paste its <strong>folder ID</strong> in the script (replace <code>YOUR_GOOGLE_DRIVE_FOLDER_ID</code>)</li>
+    </ol>
+    <div class="script-box" id="appsScript">function doGet(e) {
+  return ContentService.createTextOutput(
+    JSON.stringify({ status: "ok", message: "Script is running!" })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    var data;
+    if (e.postData && e.postData.contents) {
+      try { data = JSON.parse(e.postData.contents); } catch(p) { data = {}; }
+    }
+    if ((!data || !data.fullName) && e.parameter && e.parameter.payload) {
+      try { data = JSON.parse(e.parameter.payload); } catch(p2) { data = {}; }
+    }
+    if (!data) data = {};
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Registrations") || ss.insertSheet("Registrations");
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        "Timestamp","Full Name","Email","Affiliation",
+        "Subject Area","Participation Type","Registration Category",
+        "Title","Authors","Author Affiliations","Corresponding Author",
+        "Abstract","Keywords","File Code","Confirmation"
+      ]);
+    }
+    sheet.appendRow([
+      new Date(),
+      data.fullName || "",
+      data.email || "",
+      data.affiliation || "",
+      data.subjectArea || "",
+      data.participationType || "",
+      data.registrationCategory || "",
+      data.title || "",
+      data.authors || "",
+      data.authorAffiliations || "",
+      data.correspondingAuthor || "",
+      data.abstractEN || "",
+      data.keywords || "",
+      data.fileCode || "",
+      data.confirmation || ""
+    ]);
+
+    var folderId = "YOUR_GOOGLE_DRIVE_FOLDER_ID";
+    var folder = DriveApp.getFolderById(folderId);
+    if (data.paymentProofBase64) {
+      var blob = Utilities.newBlob(
+        Utilities.base64Decode(data.paymentProofBase64),
+        data.paymentProofType || "application/octet-stream",
+        data.paymentProofName || "payment_proof"
+      );
+      folder.createFile(blob);
+    }
+    if (data.abstractFileBase64) {
+      var blob2 = Utilities.newBlob(
+        Utilities.base64Decode(data.abstractFileBase64),
+        data.abstractFileType || "application/octet-stream",
+        data.abstractFileName || "abstract.docx"
+      );
+      folder.createFile(blob2);
+    }
+
+    // Send confirmation email
+    if (data.email && data.fullName) {
+      try {
+        var isPresenter = (data.participationType || "").indexOf("Presenter") > -1;
+        var subject = "Registration Confirmation — 4th Global Forum on Pharmaceutical and Health Sciences";
+        var body = "";
+
+        if (isPresenter) {
+          body = "Dear " + data.fullName + ",\n\n"
+            + "Thank you for registering for the 4th Global Forum on Pharmaceutical and Health Sciences.\n\n"
+            + "We have received your abstract submission:\n"
+            + "Title: " + (data.title || "-") + "\n"
+            + "Subject Area: " + (data.subjectArea || "-") + "\n"
+            + "File Code: " + (data.fileCode || "-") + "\n\n"
+            + "Your abstract will be reviewed by the scientific committee. "
+            + "Upon acceptance, a Letter of Acceptance (LoA) will be issued, "
+            + "and you will receive further instructions regarding payment.\n\n"
+            + "If you have any questions, please reply to this email.\n\n"
+            + "Best regards,\n"
+            + "Committee of the 4th GFPHS";
+        } else {
+          body = "Dear " + data.fullName + ",\n\n"
+            + "Thank you for registering for the 4th Global Forum on Pharmaceutical and Health Sciences.\n\n"
+            + "We have received your registration as a non-presenting participant.\n"
+            + "Registration Category: " + (data.registrationCategory || "-") + "\n\n"
+            + "Your proof of payment has been received and is being verified. "
+            + "You will receive further confirmation once the verification is complete.\n\n"
+            + "If you have any questions, please reply to this email.\n\n"
+            + "Best regards,\n"
+            + "Committee of the 4th GFPHS";
+        }
+
+        GmailApp.sendEmail(data.email, subject, body, {name: "4th GFPHS Committee"});
+      } catch(mailErr) {
+        // Email failed but registration still saved
+      }
+    }
+
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: "success" })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } catch(err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: "error", message: err.toString() })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}</div>
+    <button class="copy-btn" onclick="copyScript()">📋 Copy Script</button>
+    <div style="margin-top:16px;">
+      <label style="font-size:0.85em;font-weight:600;color:#78350F;">Step 7 — Paste your Web App URL here:</label>
+      <input type="text" id="scriptUrl" placeholder="https://script.google.com/macros/s/xxxxx/exec" style="width:100%;padding:9px 12px;border:1.5px solid #F59E0B;border-radius:8px;font-family:inherit;font-size:0.85em;margin-top:6px;background:white;" oninput="saveScriptUrl()">
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="copy-btn" onclick="testConnection()" id="testBtn">🔗 Save & Test Connection</button>
+      </div>
+      <div id="testResult" style="font-size:0.8em;margin-top:6px;"></div>
+      <p style="font-size:0.78em;color:#92400E;margin-top:8px;line-height:1.5;">After pasting and saving, you're done! The form will send data to your Google Sheet when anyone submits. This URL is saved in your browser — you only need to do this once per device. To verify, click "Save & Test Connection" above.</p>
+    </div>
+  </div>
+
+  <div class="form-header">
+    <h1>Conference Registration</h1>
+    <p>Please complete all required fields carefully</p>
+  </div>
+
+  <div class="form-body">
+    <div class="steps-indicator">
+      <div class="step-dot active" data-step="1"></div>
+      <div class="step-dot" data-step="2"></div>
+      <div class="step-dot" data-step="3"></div>
+    </div>
+
+    <!-- STEP 1 -->
+    <div class="form-section active" id="step1">
+      <div class="section-title">Personal Information</div>
+      <div class="section-subtitle">Let's start with your basic details.</div>
+      <div class="field-group">
+        <label>Full Name <span class="required">*</span></label>
+        <input type="text" id="fullName" placeholder="Enter your full name">
+        <div class="error-msg" id="fullNameError">Please enter your full name.</div>
+      </div>
+      <div class="field-group">
+        <label>Email Address <span class="required">*</span></label>
+        <input type="email" id="email" placeholder="your.email@example.com">
+        <div class="note">⚠️ Please enter a valid and active email address. Double-check for typos — all important information, including confirmation, LoA, and payment instructions will be sent via email. Make sure you receive the confirmation message after submission. If not, please resubmit or contact the committee.</div>
+        <div class="error-msg" id="emailError">Please enter a valid email address.</div>
+      </div>
+      <div class="field-group">
+        <label>Affiliation <span class="required">*</span></label>
+        <input type="text" id="affiliation" placeholder="e.g., Faculty of Pharmacy, Universitas Ahmad Dahlan">
+        <div class="error-msg" id="affiliationError">Please enter your affiliation.</div>
+      </div>
+      <div class="field-group">
+        <label>Subject Area <span class="required">*</span></label>
+        <select id="subjectArea">
+          <option value="">— Select subject area —</option>
+          <option value="APS">Advances in Pharmaceutical Sciences</option>
+          <option value="PIT">Pharmaceutical Industry and Technology</option>
+          <option value="NPD">Natural Product Discovery and Development</option>
+          <option value="PMC">Pharmaceutical and Medicinal Chemistry</option>
+          <option value="HLP">Halal Pharmaceuticals</option>
+          <option value="MCB">Molecular and Cell Biology</option>
+          <option value="BMS">Biomedical and Medical Sciences</option>
+          <option value="PGM">Pharmacogenomics and Personalized Medicine</option>
+          <option value="ECP">Experimental and Clinical Pharmacology</option>
+          <option value="CCP">Clinical and Community Pharmacy Practice</option>
+          <option value="PHE">Public Health and Epidemiology</option>
+          <option value="SBA">Social, Behavioral, and Administrative Pharmacy</option>
+        </select>
+        <div class="error-msg" id="subjectAreaError">Please select a subject area.</div>
+      </div>
+      <div class="field-group">
+        <label>Participation Type <span class="required">*</span></label>
+        <div class="note" style="margin-bottom:10px;margin-top:0;">Choose <strong>Oral Presenter</strong> if you plan to submit an abstract and present. Choose <strong>Participant (Non-presenter)</strong> if you will attend without presenting. Abstract submission is only required for Oral Presenters.</div>
+        <div class="radio-cards">
+          <div class="radio-card" onclick="selectParticipation('presenter')">
+            <input type="radio" name="participation" value="presenter" id="radioPresenter">
+            <div>
+              <div class="card-label">🎤 Oral Presenter</div>
+              <div class="card-desc">I will submit an abstract and present at the conference.</div>
+            </div>
+          </div>
+          <div class="radio-card" onclick="selectParticipation('participant')">
+            <input type="radio" name="participation" value="participant" id="radioParticipant">
+            <div>
+              <div class="card-label">👥 Participant (Non-presenter)</div>
+              <div class="card-desc">I will attend the conference without presenting.</div>
+            </div>
+          </div>
+        </div>
+        <div class="error-msg" id="participationError">Please select a participation type.</div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn btn-primary" onclick="goToStep(2)">Continue →</button>
+      </div>
+    </div>
+
+    <!-- STEP 2A: Non-Presenter -->
+    <div class="form-section" id="step2participant">
+      <div class="section-title">Registration & Payment</div>
+      <div class="section-subtitle">Select your fee category and upload proof of payment.</div>
+      <div class="field-group">
+        <label>Registration Category <span class="required">*</span></label>
+        <div class="radio-cards">
+          <div class="radio-card" onclick="selectCategory('participant')">
+            <input type="radio" name="regCategory" value="Participant">
+            <div><div class="card-label">General Participant</div></div>
+          </div>
+          <div class="radio-card" onclick="selectCategory('lecturer')">
+            <input type="radio" name="regCategory" value="Lecturer - Faculty of Pharmacy UAD">
+            <div><div class="card-label">Lecturer — Faculty of Pharmacy UAD</div></div>
+          </div>
+          <div class="radio-card" onclick="selectCategory('alumni')">
+            <input type="radio" name="regCategory" value="UAD Alumni">
+            <div><div class="card-label">UAD Alumni</div></div>
+          </div>
+        </div>
+        <div class="error-msg" id="regCategoryError">Please select a category.</div>
+      </div>
+      <div class="field-group">
+        <label>Upload Proof of Payment <span class="required">*</span></label>
+        <div class="upload-zone" id="paymentUpload" onclick="document.getElementById('paymentFile').click()">
+          <div class="upload-icon">📎</div>
+          <div class="upload-text">Click to upload (PDF, JPG, PNG — max 5MB)</div>
+          <div class="file-name" id="paymentFileName"></div>
+          <input type="file" id="paymentFile" accept=".pdf,.jpg,.jpeg,.png" onchange="handlePaymentUpload(this)">
+        </div>
+        <div class="error-msg" id="paymentFileError">Please upload proof of payment.</div>
+      </div>
+      <div class="checkbox-group">
+        <input type="checkbox" id="confirmParticipant">
+        <label for="confirmParticipant">I confirm that I will attend as a non-presenting participant and have completed payment according to my selected category.</label>
+      </div>
+      <div class="error-msg" id="confirmParticipantError" style="margin-top:4px;">Please check the confirmation box.</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goToStep(1)">← Back</button>
+        <button class="btn btn-primary" onclick="submitForm(this)">Submit Registration</button>
+      </div>
+    </div>
+
+    <!-- STEP 2B: Presenter -->
+    <div class="form-section" id="step2presenter">
+      <div class="section-title">Abstract Submission</div>
+      <div class="section-subtitle">Provide your abstract details in English.</div>
+      <div class="field-group">
+        <label>Paper Title <span class="required">*</span></label>
+        <input type="text" id="paperTitle" placeholder="Enter paper title — use *asterisks* for italic, e.g., *Staphylococcus aureus*">
+        <div class="note">Use *asterisks* around words for italic formatting (e.g., species names).</div>
+        <div class="error-msg" id="paperTitleError">Please enter your paper title.</div>
+      </div>
+      <div class="field-group">
+        <label>Authors <span class="required">*</span></label>
+        <div class="note" style="margin-top:0;margin-bottom:10px;">Add all authors. Click ★ to mark corresponding author. Assign affiliation numbers by clicking the number tags.</div>
+        <div id="authorsContainer"></div>
+        <button class="btn-icon btn-add" onclick="addAuthor()" title="Add author" style="margin-top:4px;">+</button>
+      </div>
+      <div class="field-group" id="corrEmailGroup" style="display:none;">
+        <label>Corresponding Author Email <span class="required">*</span></label>
+        <input type="email" id="corrAuthorEmail" placeholder="corresponding.author@example.com" oninput="updateAuthorPreview()">
+        <div class="note">This email will appear in the abstract document.</div>
+        <div class="error-msg" id="corrEmailError">Please enter the corresponding author's email.</div>
+      </div>
+      <div class="field-group">
+        <label>Affiliations <span class="required">*</span></label>
+        <div class="note" style="margin-top:0;margin-bottom:10px;">List each unique affiliation. Numbers will appear as superscripts on authors above.</div>
+        <div id="affiliationsContainer"></div>
+        <button class="btn-icon btn-add" onclick="addAffiliation()" title="Add affiliation" style="margin-top:4px;">+</button>
+      </div>
+      <div class="preview-box">
+        <div class="preview-title">📄 Author Line Preview</div>
+        <div id="authorPreviewContent" style="font-style:italic;color:#6b7280;">Add authors and affiliations to see the preview...</div>
+      </div>
+      <div class="field-group" style="margin-top:24px;">
+        <label>Abstract <span class="required">*</span></label>
+        <div class="note" style="margin-top:0;margin-bottom:10px;">Write your abstract in English (max 250 words). Use the <em>italic</em> button or wrap text with *asterisks* for italic formatting.</div>
+        <div class="abstract-editor">
+          <textarea id="abstractEN" placeholder="Write your abstract in English (max 250 words)..." oninput="updateWordCount()"></textarea>
+          <div class="abstract-toolbar">
+            <button class="italic-btn" onclick="insertItalic('abstractEN')" title="Wrap selected text in *italic*">I — Italic (*word*)</button>
+            <span class="word-count" id="wordCountEN">0 / 250 words</span>
+          </div>
+        </div>
+        <div class="error-msg" id="abstractError">Please write your abstract (max 250 words).</div>
+      </div>
+      <div class="field-group">
+        <label>Keywords <span class="required">*</span> (3–5)</label>
+        <div class="note" style="margin-top:0;margin-bottom:8px;">Press Enter or comma to add a keyword.</div>
+        <div class="keywords-input" id="keywordsBox" onclick="document.getElementById('keywordInput').focus()">
+          <input type="text" id="keywordInput" placeholder="Type keyword and press Enter..." onkeydown="handleKeyword(event)">
+        </div>
+        <div class="error-msg" id="keywordsError">Please add 3 to 5 keywords.</div>
+      </div>
+      <div class="field-group">
+        <label>Generate & Upload Abstract Document</label>
+        <div class="note" style="margin-top:0;margin-bottom:10px;">Click below to generate a formatted Word document from your abstract, then upload it.</div>
+        <button class="btn btn-generate" onclick="generateWordDoc()">📄 Generate Abstract (.docx)</button>
+        <div class="note" id="fileCodePreview" style="margin-top:8px;font-weight:500;"></div>
+      </div>
+      <div class="field-group">
+        <label>Upload Abstract Document <span class="required">*</span></label>
+        <div class="upload-zone" id="abstractUpload" onclick="document.getElementById('abstractFile').click()">
+          <div class="upload-icon">📎</div>
+          <div class="upload-text">Upload the generated .docx file</div>
+          <div class="file-name" id="abstractFileName"></div>
+          <input type="file" id="abstractFile" accept=".docx,.doc" onchange="handleAbstractUpload(this)">
+        </div>
+        <div class="error-msg" id="abstractFileError">Please upload your abstract document.</div>
+      </div>
+      <div class="checkbox-group">
+        <input type="checkbox" id="confirmPresenter">
+        <label for="confirmPresenter">I confirm that I have submitted my abstract and understand that it will be reviewed by the scientific committee. Upon acceptance, a Letter of Acceptance (LoA) will be issued, and I will proceed with payment.</label>
+      </div>
+      <div class="error-msg" id="confirmPresenterError" style="margin-top:4px;">Please check the confirmation box.</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goToStep(1)">← Back</button>
+        <button class="btn btn-primary" onclick="submitForm(this)">Submit Registration</button>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="form-section" id="step3">
+      <div class="confirmation-screen" style="display:block;">
+        <div class="check-circle">✓</div>
+        <h2>Registration Submitted!</h2>
+        <p>Thank you for registering. You will receive a confirmation email shortly.<br>If you don't receive it, please contact the committee.</p>
+        <button class="btn btn-secondary" style="margin-top:24px;" onclick="resetForm()">Submit Another Response</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var currentStep = 1;
+var participationType = '';
+var registrationCategory = '';
+var keywords = [];
+var paymentFileData = null;
+var abstractFileData = null;
+var authors = [];
+var affiliations = [];
+
+function init() { addAuthor(); addAffiliation(); loadScriptUrl(); }
+
+function toggleSetup() {
+  var p = document.getElementById('setupPanel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+}
+function copyScript() {
+  navigator.clipboard.writeText(document.getElementById('appsScript').textContent).then(function() {
+    var btn = document.querySelector('.copy-btn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(function() { btn.textContent = '📋 Copy Script'; }, 2000);
+  });
+}
+function saveScriptUrl() { try { localStorage.setItem('GOOGLE_SCRIPT_URL', document.getElementById('scriptUrl').value); } catch(e) {} }
+function loadScriptUrl() { try { var u = localStorage.getItem('GOOGLE_SCRIPT_URL'); if (u) document.getElementById('scriptUrl').value = u; } catch(e) {} }
+function getScriptUrl() { return document.getElementById('scriptUrl').value.trim(); }
+function testConnection() {
+  var url = getScriptUrl();
+  var result = document.getElementById('testResult');
+  if (!url) { result.innerHTML = '<span style="color:#DC2626;">❌ Please paste a URL first.</span>'; return; }
+  if (!url.startsWith('https://script.google.com/')) { result.innerHTML = '<span style="color:#DC2626;">❌ URL should start with https://script.google.com/</span>'; return; }
+  saveScriptUrl();
+  var btn = document.getElementById('testBtn');
+  btn.textContent = '⏳ Testing...'; btn.disabled = true;
+  result.innerHTML = '<span style="color:#78350F;">Sending test ping...</span>';
+  sendToGoogle(url, { test: true, fullName: 'TEST - Connection Check', email: 'test@test.com' }, function(ok) {
+    if (ok) {
+      result.innerHTML = '<span style="color:#059669;">✅ Saved! Check your Google Sheet — you should see a test row. Delete it afterwards.</span>';
+    } else {
+      result.innerHTML = '<span style="color:#DC2626;">❌ Failed to send. Check the URL and try again.</span>';
+    }
+    btn.textContent = '🔗 Save & Test Connection'; btn.disabled = false;
+  });
+}
+
+// Reliable sender for Google Apps Script — uses a hidden form POST
+function sendToGoogle(url, payload, callback) {
+  // Create a hidden iframe to receive the response
+  var iframeName = 'postFrame_' + Date.now();
+  var iframe = document.createElement('iframe');
+  iframe.name = iframeName;
+  iframe.style.display = 'none';
+  document.body.appendChild(iframe);
+
+  // Create a hidden form
+  var form = document.createElement('form');
+  form.method = 'POST';
+  form.action = url;
+  form.target = iframeName;
+  form.style.display = 'none';
+
+  // Add payload as a hidden input (JSON string)
+  var input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'payload';
+  input.value = JSON.stringify(payload);
+  form.appendChild(input);
+
+  document.body.appendChild(form);
+
+  // Listen for iframe load (means submission went through)
+  var done = false;
+  iframe.onload = function() {
+    if (done) return;
+    done = true;
+    setTimeout(function() {
+      document.body.removeChild(form);
+      document.body.removeChild(iframe);
+    }, 100);
+    if (callback) callback(true);
+  };
+
+  // Timeout fallback
+  setTimeout(function() {
+    if (done) return;
+    done = true;
+    try { document.body.removeChild(form); } catch(e) {}
+    try { document.body.removeChild(iframe); } catch(e) {}
+    if (callback) callback(true); // assume success with no-cors
+  }, 5000);
+
+  form.submit();
+}
+
+// FILE CODE: BIDANG_LastName_5WordsFromTitle
+function generateFileCode() {
+  var code = document.getElementById('subjectArea').value || 'XXX';
+  var firstAuthor = (authors.length > 0 && authors[0].name.trim()) ? authors[0].name.trim() : 'Unknown';
+  var nameParts = firstAuthor.split(/\s+/);
+  var lastName = nameParts[nameParts.length - 1];
+  var titleRaw = document.getElementById('paperTitle') ? document.getElementById('paperTitle').value.trim() : '';
+  var titleClean = titleRaw.replace(/\*/g, '');
+  var titleWords = titleClean.split(/\s+/).slice(0, 5).join('_');
+  var result = code + '_' + lastName + '_' + titleWords;
+  return result.replace(/[^a-zA-Z0-9_\-]/g, '').substring(0, 100);
+}
+
+// NAVIGATION
+function updateSteps() {
+  document.querySelectorAll('.step-dot').forEach(function(dot) {
+    var s = parseInt(dot.dataset.step);
+    dot.classList.remove('active','completed');
+    if (s === currentStep) dot.classList.add('active');
+    else if (s < currentStep) dot.classList.add('completed');
+  });
+}
+function goToStep(step) {
+  if (step === 2 && !validateStep1()) return;
+  document.querySelectorAll('.form-section').forEach(function(s) { s.classList.remove('active'); });
+  if (step === 2) {
+    document.getElementById(participationType === 'presenter' ? 'step2presenter' : 'step2participant').classList.add('active');
+  } else {
+    document.getElementById('step' + step).classList.add('active');
+  }
+  currentStep = step;
+  updateSteps();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// VALIDATION
+function clearErrors() {
+  document.querySelectorAll('.error-msg').forEach(function(e) { e.style.display = 'none'; });
+  document.querySelectorAll('.error').forEach(function(e) { e.classList.remove('error'); });
+}
+function showError(id) { var el = document.getElementById(id); if (el) el.style.display = 'block'; }
+function setFieldError(id) { var el = document.getElementById(id); if (el) el.classList.add('error'); }
+
+function validateStep1() {
+  clearErrors(); var valid = true;
+  if (!document.getElementById('fullName').value.trim()) { showError('fullNameError'); setFieldError('fullName'); valid = false; }
+  var email = document.getElementById('email').value.trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError('emailError'); setFieldError('email'); valid = false; }
+  if (!document.getElementById('affiliation').value.trim()) { showError('affiliationError'); setFieldError('affiliation'); valid = false; }
+  if (!document.getElementById('subjectArea').value) { showError('subjectAreaError'); setFieldError('subjectArea'); valid = false; }
+  if (!participationType) { showError('participationError'); valid = false; }
+  return valid;
+}
+function validateParticipant() {
+  clearErrors(); var valid = true;
+  if (!registrationCategory) { showError('regCategoryError'); valid = false; }
+  if (!paymentFileData) { showError('paymentFileError'); valid = false; }
+  if (!document.getElementById('confirmParticipant').checked) { showError('confirmParticipantError'); valid = false; }
+  return valid;
+}
+function validatePresenter() {
+  clearErrors(); var valid = true;
+  if (!document.getElementById('paperTitle').value.trim()) { showError('paperTitleError'); setFieldError('paperTitle'); valid = false; }
+  if (!authors.some(function(a) { return a.name.trim(); })) { valid = false; }
+  if (!affiliations.some(function(a) { return a.text.trim(); })) { valid = false; }
+  if (!authors.some(function(a) { return a.isCorresponding; })) { alert('Please mark one author as corresponding author (click ★).'); valid = false; }
+  var corrEmail = document.getElementById('corrAuthorEmail').value.trim();
+  if (authors.some(function(a){return a.isCorresponding;}) && (!corrEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(corrEmail))) { showError('corrEmailError'); setFieldError('corrAuthorEmail'); valid = false; }
+  var enText = document.getElementById('abstractEN').value.trim();
+  if (!enText || countWords(enText) > 250) { showError('abstractError'); valid = false; }
+  if (keywords.length < 3 || keywords.length > 5) { showError('keywordsError'); valid = false; }
+  if (!abstractFileData) { showError('abstractFileError'); valid = false; }
+  if (!document.getElementById('confirmPresenter').checked) { showError('confirmPresenterError'); valid = false; }
+  return valid;
+}
+
+// PARTICIPATION & CATEGORY
+function selectParticipation(type) {
+  participationType = type;
+  document.querySelectorAll('#step1 .radio-card').forEach(function(c) { c.classList.remove('selected'); });
+  var r = document.getElementById(type === 'presenter' ? 'radioPresenter' : 'radioParticipant');
+  r.checked = true; r.closest('.radio-card').classList.add('selected');
+}
+function selectCategory(type) {
+  document.querySelectorAll('#step2participant .radio-card').forEach(function(c) { c.classList.remove('selected'); });
+  var radios = document.querySelectorAll('input[name="regCategory"]');
+  var map = { participant: 0, lecturer: 1, alumni: 2 };
+  radios[map[type]].checked = true;
+  radios[map[type]].closest('.radio-card').classList.add('selected');
+  registrationCategory = radios[map[type]].value;
+}
+
+// AUTHORS & AFFILIATIONS
+function addAuthor() { authors.push({ name: '', affNums: [], isCorresponding: false }); renderAuthors(); }
+function removeAuthor(idx) { if (authors.length <= 1) return; authors.splice(idx, 1); renderAuthors(); updateAuthorPreview(); updateCorrEmailVisibility(); }
+function toggleCorresponding(idx) {
+  authors.forEach(function(a, i) { a.isCorresponding = (i === idx) ? !a.isCorresponding : false; });
+  renderAuthors(); updateAuthorPreview(); updateCorrEmailVisibility();
+}
+function updateCorrEmailVisibility() {
+  var hasCorr = authors.some(function(a) { return a.isCorresponding; });
+  document.getElementById('corrEmailGroup').style.display = hasCorr ? 'block' : 'none';
+}
+function renderAuthors() {
+  var c = document.getElementById('authorsContainer'); c.innerHTML = '';
+  authors.forEach(function(a, i) {
+    var row = document.createElement('div'); row.className = 'author-row';
+    row.innerHTML = '<span style="font-size:0.82em;font-weight:600;color:var(--text-muted);min-width:22px;">' + (i+1) + '.</span>' +
+      '<input type="text" value="' + escHtml(a.name) + '" placeholder="Author name" oninput="authors[' + i + '].name=this.value;updateAuthorPreview()">' +
+      '<button class="btn-icon btn-corr' + (a.isCorresponding ? ' active' : '') + '" onclick="toggleCorresponding(' + i + ')" title="Mark as corresponding author">★</button>' +
+      '<div class="aff-tags" id="affTags' + i + '"></div>' +
+      (authors.length > 1 ? '<button class="btn-icon btn-remove" onclick="removeAuthor(' + i + ')">×</button>' : '');
+    c.appendChild(row); renderAffTags(i);
+  });
+}
+function renderAffTags(ai) {
+  var c = document.getElementById('affTags' + ai); if (!c) return; c.innerHTML = '';
+  affiliations.forEach(function(_, fi) {
+    var t = document.createElement('span');
+    t.className = 'aff-tag' + (authors[ai].affNums.indexOf(fi) !== -1 ? ' selected' : '');
+    t.textContent = fi + 1;
+    t.onclick = function() { toggleAffTag(ai, fi); };
+    c.appendChild(t);
+  });
+}
+function toggleAffTag(ai, fi) {
+  var arr = authors[ai].affNums; var pos = arr.indexOf(fi);
+  if (pos === -1) arr.push(fi); else arr.splice(pos, 1);
+  arr.sort(function(a,b){return a-b;}); renderAffTags(ai); updateAuthorPreview();
+}
+function addAffiliation() { affiliations.push({ text: '' }); renderAffiliations(); authors.forEach(function(_,i){renderAffTags(i);}); }
+function removeAffiliation(idx) {
+  if (affiliations.length <= 1) return; affiliations.splice(idx, 1);
+  authors.forEach(function(a) {
+    a.affNums = a.affNums.filter(function(n){return n<affiliations.length;}).map(function(n){return n>=idx?Math.max(0,n-1):n;});
+    a.affNums = Array.from(new Set(a.affNums)).sort(function(a,b){return a-b;});
+  });
+  renderAffiliations(); authors.forEach(function(_,i){renderAffTags(i);}); updateAuthorPreview();
+}
+function renderAffiliations() {
+  var c = document.getElementById('affiliationsContainer'); c.innerHTML = '';
+  affiliations.forEach(function(a, i) {
+    var row = document.createElement('div'); row.className = 'affiliation-row';
+    row.innerHTML = '<span style="font-size:0.82em;font-weight:600;color:var(--primary);min-width:22px;"><sup>' + (i+1) + '</sup></span>' +
+      '<input type="text" value="' + escHtml(a.text) + '" placeholder="e.g., Faculty of Pharmacy, Universitas Ahmad Dahlan" oninput="affiliations[' + i + '].text=this.value;updateAuthorPreview()">' +
+      (affiliations.length > 1 ? '<button class="btn-icon btn-remove" onclick="removeAffiliation(' + i + ')">×</button>' : '');
+    c.appendChild(row);
+  });
+}
+function updateAuthorPreview() {
+  var p = document.getElementById('authorPreviewContent');
+  var va = authors.filter(function(a){return a.name.trim();});
+  if (!va.length) { p.innerHTML = '<em style="color:#6b7280;">Add authors and affiliations to see the preview...</em>'; return; }
+  var al = va.map(function(a){ var s=a.affNums.map(function(n){return n+1;}).join(','); var corr=a.isCorresponding?'*':''; return escHtml(a.name)+(s?'<sup>'+s+corr+'</sup>':(corr?'<sup>'+corr+'</sup>':'')); }).join(', ');
+  var fl = affiliations.filter(function(a){return a.text.trim();}).map(function(a,i){ return '<sup>'+(i+1)+'</sup>'+escHtml(a.text); }).join('; ');
+  var corrEmail = document.getElementById('corrAuthorEmail') ? document.getElementById('corrAuthorEmail').value.trim() : '';
+  var corrLine = '';
+  if (authors.some(function(a){return a.isCorresponding;}) && corrEmail) {
+    corrLine = '<div style="font-size:0.85em;color:var(--text-muted);margin-top:4px;">*Corresponding author: ' + escHtml(corrEmail) + '</div>';
+  }
+  p.innerHTML = '<div style="font-weight:600;">' + al + '</div>' + (fl ? '<div style="font-size:0.9em;color:var(--text-muted);margin-top:4px;">' + fl + '</div>' : '') + corrLine;
+}
+
+// ABSTRACT
+function countWords(t) { var c = t.replace(/\*([^*]+)\*/g,'$1').trim(); return c ? c.split(/\s+/).length : 0; }
+function updateWordCount() {
+  var c = countWords(document.getElementById('abstractEN').value);
+  var el = document.getElementById('wordCountEN');
+  el.textContent = c + ' / 250 words'; el.classList.toggle('over', c > 250);
+}
+function insertItalic(id) {
+  var ta = document.getElementById(id); var s = ta.selectionStart; var e = ta.selectionEnd;
+  if (s === e) return;
+  ta.value = ta.value.substring(0,s) + '*' + ta.value.substring(s,e) + '*' + ta.value.substring(e);
+  ta.focus(); ta.selectionStart = s; ta.selectionEnd = e + 2; updateWordCount();
+}
+
+// KEYWORDS
+function handleKeyword(e) {
+  if (e.key === 'Enter' || e.key === ',') {
+    e.preventDefault(); var input = document.getElementById('keywordInput');
+    var val = input.value.replace(',','').trim();
+    if (val && keywords.length < 5 && keywords.indexOf(val) === -1) { keywords.push(val); input.value = ''; renderKeywords(); }
+  }
+}
+function removeKeyword(i) { keywords.splice(i, 1); renderKeywords(); }
+function renderKeywords() {
+  var box = document.getElementById('keywordsBox'); var input = document.getElementById('keywordInput');
+  box.innerHTML = '';
+  keywords.forEach(function(kw, i) {
+    var t = document.createElement('span'); t.className = 'keyword-tag';
+    t.innerHTML = escHtml(kw) + ' <span class="remove-kw" onclick="removeKeyword(' + i + ')">×</span>';
+    box.appendChild(t);
+  });
+  box.appendChild(input); input.style.display = keywords.length >= 5 ? 'none' : '';
+}
+
+// FILE UPLOADS
+function handlePaymentUpload(input) {
+  var file = input.files[0]; if (!file) return;
+  if (file.size > 5*1024*1024) { alert('File size must be under 5MB.'); return; }
+  var reader = new FileReader();
+  reader.onload = function() {
+    paymentFileData = { base64: reader.result.split(',')[1], name: file.name, type: file.type };
+    document.getElementById('paymentFileName').textContent = '✅ ' + file.name;
+    document.getElementById('paymentUpload').classList.add('has-file');
+  };
+  reader.readAsDataURL(file);
+}
+function handleAbstractUpload(input) {
+  var file = input.files[0]; if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function() {
+    abstractFileData = { base64: reader.result.split(',')[1], name: file.name, type: file.type };
+    document.getElementById('abstractFileName').textContent = '✅ ' + file.name;
+    document.getElementById('abstractUpload').classList.add('has-file');
+  };
+  reader.readAsDataURL(file);
+}
+
+// GENERATE WORD
+function generateWordDoc() {
+  try {
+    var paperTitle = document.getElementById('paperTitle').value.trim();
+    var enText = document.getElementById('abstractEN').value.trim();
+    if (!paperTitle) { alert('Please enter the paper title first.'); return; }
+    if (!enText) { alert('Please write your abstract first.'); return; }
+    if (keywords.length < 3) { alert('Please add at least 3 keywords.'); return; }
+    var va = authors.filter(function(a){return a.name.trim();});
+    var vf = affiliations.filter(function(a){return a.text.trim();});
+    if (!va.length) { alert('Please add at least one author.'); return; }
+    if (!vf.length) { alert('Please add at least one affiliation.'); return; }
+
+    var blob = PureDocx.generate({ title: paperTitle, authors: va, affiliations: vf, abstractEN: enText, keywords: keywords, correspondingEmail: document.getElementById('corrAuthorEmail').value.trim() });
+    var fileCode = generateFileCode();
+    var fileName = fileCode + '.docx';
+
+    // Show file code preview
+    document.getElementById('fileCodePreview').textContent = '📁 File code: ' + fileCode;
+
+    var dlUrl = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = dlUrl; link.download = fileName;
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    URL.revokeObjectURL(dlUrl);
+
+    var reader = new FileReader();
+    reader.onload = function() {
+      abstractFileData = { base64: reader.result.split(',')[1], name: fileName, type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+      document.getElementById('abstractFileName').textContent = '✅ ' + fileName;
+      document.getElementById('abstractUpload').classList.add('has-file');
+    };
+    reader.readAsDataURL(blob);
+    alert('✅ Abstract generated!\nFile: ' + fileName + '\n\nIt has been auto-attached for upload.');
+  } catch(err) { console.error(err); alert('Error: ' + err.message); }
+}
+
+// SUBMIT
+function submitForm(btn) {
+  clearErrors();
+  if (participationType === 'participant' && !validateParticipant()) return;
+  if (participationType === 'presenter' && !validatePresenter()) return;
+  var url = getScriptUrl();
+  if (!url) { alert('⚠️ Google Apps Script URL not configured.\nPlease open Setup Instructions and paste your Web App URL.'); return; }
+
+  var sel = document.getElementById('subjectArea');
+  var payload = {
+    fullName: document.getElementById('fullName').value.trim(),
+    email: document.getElementById('email').value.trim(),
+    affiliation: document.getElementById('affiliation').value.trim(),
+    subjectArea: sel.value + ' - ' + sel.options[sel.selectedIndex].text,
+    participationType: participationType === 'presenter' ? 'Oral Presenter' : 'Participant (Non-presenter)',
+    registrationCategory: registrationCategory || '-',
+    confirmation: ''
+  };
+
+  if (participationType === 'participant') {
+    payload.confirmation = 'Confirmed: Non-presenting participant, payment completed';
+    if (paymentFileData) { payload.paymentProofBase64 = paymentFileData.base64; payload.paymentProofName = paymentFileData.name; payload.paymentProofType = paymentFileData.type; }
+  } else {
+    payload.title = document.getElementById('paperTitle').value.trim();
+    var va = authors.filter(function(a){return a.name.trim();});
+    payload.authors = va.map(function(a){ var s=a.affNums.map(function(n){return n+1;}).join(','); return a.name.trim()+(s?'^'+s:''); }).join('; ');
+    payload.authorAffiliations = affiliations.filter(function(a){return a.text.trim();}).map(function(a,i){return (i+1)+'. '+a.text.trim();}).join('; ');
+    var corrAuthor = authors.find(function(a){return a.isCorresponding && a.name.trim();});
+    var corrEmail = document.getElementById('corrAuthorEmail').value.trim();
+    payload.correspondingAuthor = corrAuthor ? corrAuthor.name.trim() + ' (' + corrEmail + ')' : '';
+    payload.abstractEN = document.getElementById('abstractEN').value.trim();
+    payload.keywords = keywords.join('; ');
+    payload.fileCode = generateFileCode();
+    payload.confirmation = 'Confirmed: Abstract submitted, awaiting review';
+    if (abstractFileData) { payload.abstractFileBase64 = abstractFileData.base64; payload.abstractFileName = abstractFileData.name || (payload.fileCode + '.docx'); payload.abstractFileType = abstractFileData.type; }
+  }
+
+  var origText = btn.textContent; btn.textContent = 'Submitting...'; btn.disabled = true;
+  sendToGoogle(url, payload, function(ok) {
+    if (ok) {
+      goToStep(3);
+    } else {
+      alert('Submission may have failed. Please check your Google Sheet to verify.');
+    }
+    btn.textContent = origText; btn.disabled = false;
+  });
+}
+
+// RESET
+function resetForm() {
+  var savedUrl = document.getElementById('scriptUrl').value;
+  document.querySelectorAll('input[type="text"], input[type="email"], textarea').forEach(function(el){el.value='';});
+  document.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach(function(el){el.checked=false;});
+  document.querySelectorAll('.radio-card').forEach(function(c){c.classList.remove('selected');});
+  document.querySelectorAll('.upload-zone').forEach(function(z){z.classList.remove('has-file');});
+  document.querySelectorAll('.file-name').forEach(function(fn){fn.textContent='';});
+  document.getElementById('subjectArea').selectedIndex = 0;
+  document.getElementById('fileCodePreview').textContent = '';
+  document.getElementById('scriptUrl').value = savedUrl;
+  participationType=''; registrationCategory=''; keywords=[]; paymentFileData=null; abstractFileData=null;
+  authors.length=0; affiliations.length=0;
+  addAuthor(); addAffiliation(); renderKeywords(); updateWordCount(); goToStep(1);
+}
+
+function escHtml(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+init();
+</script>
+</body>
+</html>
