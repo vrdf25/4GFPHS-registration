@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Registration — 4th GFPHS</title>
+<script>
+  // ========== PASTE YOUR GOOGLE APPS SCRIPT URL HERE ==========
+  var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxTfIqIKRbzvHiW-7aF_CZIZT9pk4ruACJ-etij2OkO5wwlXfCqabASJAoo0tiG0o-g5g/exec";
+</script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
   *{margin:0;padding:0;box-sizing:border-box}
@@ -14,41 +18,30 @@
   }
   body{font-family:'DM Sans',system-ui,sans-serif;background:var(--ice);color:var(--text);line-height:1.6;padding:20px}
   .wrap{max-width:640px;margin:0 auto}
-
-  /* Header */
   .hdr{text-align:center;padding:36px 28px;background:linear-gradient(160deg,var(--navy),var(--ocean) 70%,#2D7A9C);border-radius:var(--radius) var(--radius) 0 0;color:var(--white);position:relative;overflow:hidden}
   .hdr::before{content:'';position:absolute;top:-40%;right:-15%;width:350px;height:350px;border-radius:50%;background:rgba(95,168,211,.07)}
   .hdr h1{font-size:1.4em;font-weight:700;margin-bottom:6px;position:relative}
   .hdr p{font-size:.85em;opacity:.8;position:relative}
-
-  /* Body */
   .bdy{background:var(--white);padding:32px 28px;border-radius:0 0 var(--radius) var(--radius);box-shadow:0 4px 20px rgba(0,0,0,.05)}
-
-  /* Steps */
   .steps{display:flex;justify-content:center;gap:8px;margin-bottom:28px}
   .dot{width:10px;height:10px;border-radius:50%;background:var(--border);transition:all .3s}
   .dot.active{background:var(--ocean);width:28px;border-radius:5px}
   .dot.done{background:var(--sky)}
-
-  /* Section */
   .sec{display:none;animation:fadeIn .35s ease}
   .sec.active{display:block}
   @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
   .sec-title{font-size:1.05em;font-weight:700;color:var(--ocean);margin-bottom:4px}
   .sec-sub{font-size:.8em;color:var(--muted);margin-bottom:20px;line-height:1.5}
-
-  /* Fields */
   .fg{margin-bottom:18px}
   .fg label{display:block;font-size:.84em;font-weight:600;margin-bottom:5px}
   .fg label .req{color:var(--error)}
   .fg .note{font-size:.76em;color:var(--muted);margin-top:3px;line-height:1.5}
-  .fg input[type="text"],.fg input[type="email"],.fg select{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:.88em;color:var(--text);background:#FAFCFD;outline:none;transition:border-color .2s}
+  .fg .note a{color:var(--ocean);font-weight:600}
+  .fg input[type="text"],.fg input[type="email"],.fg input[type="tel"],.fg select{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:.88em;color:var(--text);background:#FAFCFD;outline:none;transition:border-color .2s}
   .fg input:focus,.fg select:focus{border-color:var(--sky);background:white}
   .fg input.err,.fg select.err{border-color:var(--error)}
   .fg select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%235A7184' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
   .err-msg{color:var(--error);font-size:.76em;margin-top:3px;display:none}
-
-  /* Radio cards */
   .rcards{display:flex;flex-direction:column;gap:8px}
   .rc{border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;cursor:pointer;transition:all .2s;display:flex;align-items:flex-start;gap:10px;background:#FAFCFD}
   .rc:hover{border-color:var(--sky);background:white}
@@ -56,8 +49,6 @@
   .rc input[type="radio"]{margin-top:3px;accent-color:var(--ocean)}
   .rc .lbl{font-weight:600;font-size:.88em}
   .rc .desc{font-size:.76em;color:var(--muted);margin-top:2px;line-height:1.4}
-
-  /* Upload */
   .upz{border:2px dashed var(--border);border-radius:10px;padding:22px;text-align:center;cursor:pointer;transition:all .2s;background:#FAFCFD}
   .upz:hover{border-color:var(--sky);background:rgba(95,168,211,.03)}
   .upz.has{border-color:var(--success);background:rgba(5,150,105,.03)}
@@ -65,13 +56,9 @@
   .upz .tx{font-size:.82em;color:var(--muted)}
   .upz .fn{font-size:.82em;font-weight:600;color:var(--success);margin-top:4px}
   .upz input{display:none}
-
-  /* Checkbox */
   .chk{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;background:rgba(27,73,101,.02);border-radius:10px;border:1.5px solid var(--border);margin-top:14px}
   .chk input{margin-top:3px;accent-color:var(--ocean);flex-shrink:0}
   .chk label{font-size:.8em;line-height:1.5;cursor:pointer}
-
-  /* Buttons */
   .btns{display:flex;justify-content:space-between;margin-top:24px;gap:10px}
   .btn{padding:11px 24px;border-radius:8px;font-family:inherit;font-weight:600;font-size:.88em;cursor:pointer;transition:all .2s;border:none}
   .btn-p{background:var(--ocean);color:white}
@@ -79,47 +66,30 @@
   .btn-p:disabled{opacity:.5;cursor:not-allowed}
   .btn-s{background:transparent;color:var(--ocean);border:1.5px solid var(--border)}
   .btn-s:hover{background:var(--ice)}
-
-  /* Confirm screen */
   .confirm{text-align:center;padding:40px 20px}
   .confirm .circle{width:56px;height:56px;border-radius:50%;background:rgba(5,150,105,.1);display:inline-flex;align-items:center;justify-content:center;font-size:1.6em;margin-bottom:14px}
   .confirm h2{font-size:1.2em;color:var(--ocean);margin-bottom:6px}
   .confirm p{font-size:.88em;color:var(--muted)}
-  .confirm .btn-s{margin-top:20px}
-
-  @media(max-width:600px){
-    body{padding:10px}
-    .bdy{padding:22px 16px}
-    .hdr{padding:28px 16px}
-    .hdr h1{font-size:1.2em}
-  }
+  @media(max-width:600px){body{padding:10px}.bdy{padding:22px 16px}.hdr{padding:28px 16px}.hdr h1{font-size:1.2em}}
 </style>
 </head>
 <body>
 <div class="wrap">
-
-  <!-- Setup: paste your Apps Script URL below before deploying -->
-  <script>
-    // ========== PASTE YOUR GOOGLE APPS SCRIPT URL HERE ==========
-    var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwaY0VXP2zQz9WGs_BalaDhZp5FFNxXW1X44yfZ6eqToeBSFs_kfUpKZmgcVtvixEbneQ/exec";
-    // Example: var SCRIPT_URL = "https://script.google.com/macros/s/xxxxx/exec";
-  </script>
   <input type="hidden" id="scriptUrl">
 
-  <!-- Header -->
   <div class="hdr">
     <h1>Conference Registration</h1>
     <p>4th Global Forum on Pharmaceutical and Health Sciences</p>
   </div>
 
   <div class="bdy">
-    <div class="steps" id="stepsBar">
+    <div class="steps">
       <div class="dot active" data-s="1"></div>
       <div class="dot" data-s="2"></div>
       <div class="dot" data-s="3"></div>
     </div>
 
-    <!-- ====== STEP 1: Personal Info ====== -->
+    <!-- ====== STEP 1 ====== -->
     <div class="sec active" id="s1">
       <div class="sec-title">Personal Information</div>
       <div class="sec-sub">Please fill in your details carefully.</div>
@@ -127,40 +97,26 @@
       <div class="fg">
         <label>Full Name <span class="req">*</span></label>
         <input type="text" id="fName" placeholder="Enter your full name">
-        <div class="err-msg" id="fNameErr">Please enter your full name.</div>
+        <div class="err-msg" id="eNm">Please enter your full name.</div>
       </div>
 
       <div class="fg">
         <label>Email Address <span class="req">*</span></label>
         <input type="email" id="fEmail" placeholder="your.email@example.com">
         <div class="note">⚠️ Please enter a valid and active email address. All important information — including confirmation, LoA, and payment instructions — will be sent via email.</div>
-        <div class="err-msg" id="fEmailErr">Please enter a valid email address.</div>
+        <div class="err-msg" id="eEm">Please enter a valid email address.</div>
+      </div>
+
+      <div class="fg">
+        <label>Phone / WhatsApp Number <span class="req">*</span></label>
+        <input type="tel" id="fPhone" placeholder="e.g., +62 812 3456 7890">
+        <div class="err-msg" id="ePh">Please enter your phone number.</div>
       </div>
 
       <div class="fg">
         <label>Affiliation <span class="req">*</span></label>
         <input type="text" id="fAff" placeholder="e.g., Faculty of Pharmacy, Universitas Ahmad Dahlan">
-        <div class="err-msg" id="fAffErr">Please enter your affiliation.</div>
-      </div>
-
-      <div class="fg">
-        <label>Subject Area <span class="req">*</span></label>
-        <select id="fSubject">
-          <option value="">— Select subject area —</option>
-          <option value="APS - Advances in Pharmaceutical Sciences">Advances in Pharmaceutical Sciences</option>
-          <option value="PIT - Pharmaceutical Industry and Technology">Pharmaceutical Industry and Technology</option>
-          <option value="NPD - Natural Product Discovery and Development">Natural Product Discovery and Development</option>
-          <option value="PMC - Pharmaceutical and Medicinal Chemistry">Pharmaceutical and Medicinal Chemistry</option>
-          <option value="HLP - Halal Pharmaceuticals">Halal Pharmaceuticals</option>
-          <option value="MCB - Molecular and Cell Biology">Molecular and Cell Biology</option>
-          <option value="BMS - Biomedical and Medical Sciences">Biomedical and Medical Sciences</option>
-          <option value="PGM - Pharmacogenomics and Personalized Medicine">Pharmacogenomics and Personalized Medicine</option>
-          <option value="ECP - Experimental and Clinical Pharmacology">Experimental and Clinical Pharmacology</option>
-          <option value="CCP - Clinical and Community Pharmacy Practice">Clinical and Community Pharmacy Practice</option>
-          <option value="PHE - Public Health and Epidemiology">Public Health and Epidemiology</option>
-          <option value="SBA - Social, Behavioral, and Administrative Pharmacy">Social, Behavioral, and Administrative Pharmacy</option>
-        </select>
-        <div class="err-msg" id="fSubjectErr">Please select a subject area.</div>
+        <div class="err-msg" id="eAf">Please enter your affiliation.</div>
       </div>
 
       <div class="fg">
@@ -176,7 +132,7 @@
             <div><div class="lbl">👥 Participant (Non-presenter)</div><div class="desc">I will attend without presenting.</div></div>
           </div>
         </div>
-        <div class="err-msg" id="fPartErr">Please select a participation type.</div>
+        <div class="err-msg" id="ePt">Please select a participation type.</div>
       </div>
 
       <div class="btns" style="justify-content:flex-end">
@@ -196,7 +152,7 @@
           <div class="rc" onclick="pickCat('Lecturer - Faculty of Pharmacy UAD')"><input type="radio" name="cat" value="Lecturer - Faculty of Pharmacy UAD"><div><div class="lbl">Lecturer — Faculty of Pharmacy UAD</div></div></div>
           <div class="rc" onclick="pickCat('UAD Alumni')"><input type="radio" name="cat" value="UAD Alumni"><div><div class="lbl">UAD Alumni</div></div></div>
         </div>
-        <div class="err-msg" id="fCatErr">Please select a category.</div>
+        <div class="err-msg" id="eCt">Please select a category.</div>
       </div>
 
       <div class="fg">
@@ -207,25 +163,49 @@
           <div class="fn" id="fnNP"></div>
           <input type="file" id="fileNP" accept=".pdf,.jpg,.jpeg,.png" onchange="onFile(this,'np')">
         </div>
-        <div class="err-msg" id="fFileNPErr">Please upload proof of payment.</div>
+        <div class="err-msg" id="eFnp">Please upload proof of payment.</div>
       </div>
 
       <div class="chk">
         <input type="checkbox" id="cfNP">
         <label for="cfNP">I confirm that I will attend as a non-presenting participant and have completed payment according to my selected category.</label>
       </div>
-      <div class="err-msg" id="fCfNPErr" style="margin-top:3px">Please check the confirmation box.</div>
+      <div class="err-msg" id="eCnp" style="margin-top:3px">Please check the confirmation box.</div>
 
       <div class="btns">
         <button class="btn btn-s" onclick="goStep(1)">← Back</button>
-        <button class="btn btn-p" id="btnSubNP" onclick="submit(this)">Submit Registration</button>
+        <button class="btn btn-p" onclick="submit(this)">Submit Registration</button>
       </div>
     </div>
 
     <!-- ====== STEP 2B: Presenter ====== -->
     <div class="sec" id="s2pr">
       <div class="sec-title">Abstract Submission</div>
-      <div class="sec-sub">Upload the abstract document you generated using the Abstract Builder.</div>
+      <div class="sec-sub">Select your submission type and upload your abstract document.</div>
+
+      <div class="fg">
+        <label>Submission Type <span class="req">*</span></label>
+        <div class="note" style="margin-top:0;margin-bottom:8px">For details on each option, please visit the <a href="https://sites.google.com/pharm.uad.ac.id/4thgfphs/call-for-papers" target="_blank">Call for Papers</a> page.</div>
+        <div class="rcards" id="subTypeCards">
+          <div class="rc" onclick="pickSubType('Oral Presentation Only')">
+            <input type="radio" name="subtype" value="Oral Presentation Only">
+            <div><div class="lbl">Oral Presentation Only</div><div class="desc">I will present my research orally without journal publication.</div></div>
+          </div>
+          <div class="rc" onclick="pickSubType('Oral Presentation + Proceeding')">
+            <input type="radio" name="subtype" value="Oral Presentation + Proceeding">
+            <div><div class="lbl">Oral Presentation + Proceeding</div><div class="desc">I will present orally and submit my paper to the conference proceeding.</div></div>
+          </div>
+          <div class="rc" onclick="pickSubType('Oral Presentation + JHSR')">
+            <input type="radio" name="subtype" value="Oral Presentation + JHSR">
+            <div><div class="lbl">Oral Presentation + JHSR</div><div class="desc">I will present orally and submit my paper to the Journal of Halal Science and Research.</div></div>
+          </div>
+          <div class="rc" onclick="pickSubType('Oral Presentation + CLIPS')">
+            <input type="radio" name="subtype" value="Oral Presentation + CLIPS">
+            <div><div class="lbl">Oral Presentation + CLIPS</div><div class="desc">I will present orally and submit my paper to Current Life Pharmaceutical Sciences.</div></div>
+          </div>
+        </div>
+        <div class="err-msg" id="eSt">Please select a submission type.</div>
+      </div>
 
       <div class="fg">
         <label>Abstract Document (.docx) <span class="req">*</span></label>
@@ -236,27 +216,27 @@
           <div class="fn" id="fnPR"></div>
           <input type="file" id="filePR" accept=".docx,.doc" onchange="onFile(this,'pr')">
         </div>
-        <div class="err-msg" id="fFilePRErr">Please upload your abstract document.</div>
+        <div class="err-msg" id="eFpr">Please upload your abstract document.</div>
       </div>
 
       <div class="chk">
         <input type="checkbox" id="cfPR">
         <label for="cfPR">I confirm that I have submitted my abstract and understand that it will be reviewed by the scientific committee. Upon acceptance, a Letter of Acceptance (LoA) will be issued, and I will proceed with payment.</label>
       </div>
-      <div class="err-msg" id="fCfPRErr" style="margin-top:3px">Please check the confirmation box.</div>
+      <div class="err-msg" id="eCpr" style="margin-top:3px">Please check the confirmation box.</div>
 
       <div class="btns">
         <button class="btn btn-s" onclick="goStep(1)">← Back</button>
-        <button class="btn btn-p" id="btnSubPR" onclick="submit(this)">Submit Registration</button>
+        <button class="btn btn-p" onclick="submit(this)">Submit Registration</button>
       </div>
     </div>
 
-    <!-- ====== STEP 3: Done ====== -->
+    <!-- ====== STEP 3 ====== -->
     <div class="sec" id="s3">
       <div class="confirm">
         <div class="circle">✓</div>
         <h2>Registration Submitted!</h2>
-        <p>Thank you for registering. You will receive a confirmation email shortly.<br>If you don't receive it, please contact the committee.</p>
+        <p>Thank you for registering. You will receive a confirmation email shortly.<br>If you don't receive it, please contact the committee at event@pharm.uad.ac.id</p>
         <button class="btn btn-s" style="margin-top:20px" onclick="resetForm()">Submit Another Response</button>
       </div>
     </div>
@@ -264,71 +244,37 @@
 </div>
 
 <script>
-// ============ STATE ============
-var curStep = 1;
-var partType = '';  // 'presenter' or 'participant'
+var partType = '';
 var regCat = '';
-var fileDataNP = null;  // {base64, name, type}
+var subType = '';
+var fileDataNP = null;
 var fileDataPR = null;
 
-// ============ URL STORAGE ============
-function saveUrl() {}
-function loadUrl() {
-  if (typeof SCRIPT_URL !== 'undefined' && SCRIPT_URL) {
-    document.getElementById('scriptUrl').value = SCRIPT_URL;
-  }
-}
 function getUrl() {
-  if (typeof SCRIPT_URL !== 'undefined' && SCRIPT_URL) return SCRIPT_URL;
-  return document.getElementById('scriptUrl').value.trim();
+  if (typeof SCRIPT_URL !== 'undefined' && SCRIPT_URL && SCRIPT_URL !== 'PASTE_URL_HERE') return SCRIPT_URL;
+  return '';
 }
 
-// ============ TEST CONNECTION ============
-function testConn() {
-  var url = getUrl();
-  var r = document.getElementById('testResult');
-  if (!url) { r.innerHTML = '<span style="color:#DC2626">❌ Paste a URL first.</span>'; return; }
-  saveUrl();
-  r.innerHTML = '<span style="color:#78350F">Sending test...</span>';
-  sendData(url, { fullName: 'TEST', email: 'test@test.com' }, function() {
-    r.innerHTML = '<span style="color:#059669">✅ Connected! Check the Registrations tab in your Sheet.</span>';
-  });
-}
-
-// ============ SEND DATA (hidden form POST — CORS-safe) ============
+// ============ SEND (hidden form POST) ============
 function sendData(url, payload, callback) {
   var frameName = 'f_' + Date.now();
   var iframe = document.createElement('iframe');
-  iframe.name = frameName;
-  iframe.style.display = 'none';
+  iframe.name = frameName; iframe.style.display = 'none';
   document.body.appendChild(iframe);
-
   var form = document.createElement('form');
-  form.method = 'POST';
-  form.action = url;
-  form.target = frameName;
-  form.style.display = 'none';
-
+  form.method = 'POST'; form.action = url; form.target = frameName; form.style.display = 'none';
   var input = document.createElement('input');
-  input.type = 'hidden';
-  input.name = 'payload';
-  input.value = JSON.stringify(payload);
-  form.appendChild(input);
-  document.body.appendChild(form);
-
+  input.type = 'hidden'; input.name = 'payload'; input.value = JSON.stringify(payload);
+  form.appendChild(input); document.body.appendChild(form);
   var done = false;
   iframe.onload = function() {
     if (done) return; done = true;
-    setTimeout(function() {
-      try { document.body.removeChild(form); } catch(e) {}
-      try { document.body.removeChild(iframe); } catch(e) {}
-    }, 100);
+    setTimeout(function() { try{document.body.removeChild(form)}catch(e){} try{document.body.removeChild(iframe)}catch(e){} }, 100);
     if (callback) callback();
   };
   setTimeout(function() {
     if (done) return; done = true;
-    try { document.body.removeChild(form); } catch(e) {}
-    try { document.body.removeChild(iframe); } catch(e) {}
+    try{document.body.removeChild(form)}catch(e){} try{document.body.removeChild(iframe)}catch(e){}
     if (callback) callback();
   }, 6000);
   form.submit();
@@ -342,59 +288,46 @@ function goStep(s) {
   } else {
     document.getElementById('s' + s).classList.add('active');
   }
-  curStep = s;
   document.querySelectorAll('.dot').forEach(function(d) {
     var ds = parseInt(d.dataset.s);
     d.classList.remove('active', 'done');
-    if (ds === curStep) d.classList.add('active');
-    else if (ds < curStep) d.classList.add('done');
+    if (ds === s) d.classList.add('active');
+    else if (ds < s) d.classList.add('done');
   });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-
-function next() {
-  if (validateStep1()) goStep(2);
-}
+function next() { if (validateS1()) goStep(2); }
 
 // ============ VALIDATION ============
-function clrErr() {
+function clr() {
   document.querySelectorAll('.err-msg').forEach(function(e) { e.style.display = 'none'; });
   document.querySelectorAll('.err').forEach(function(e) { e.classList.remove('err'); });
 }
+function sE(id) { document.getElementById(id).style.display = 'block'; }
+function mE(id) { document.getElementById(id).classList.add('err'); }
 
-function showErr(id) { document.getElementById(id).style.display = 'block'; }
-function markErr(id) { document.getElementById(id).classList.add('err'); }
-
-function validateStep1() {
-  clrErr();
-  var ok = true;
-  var name = document.getElementById('fName').value.trim();
-  var email = document.getElementById('fEmail').value.trim();
-  var aff = document.getElementById('fAff').value.trim();
-  var subj = document.getElementById('fSubject').value;
-
-  if (!name) { showErr('fNameErr'); markErr('fName'); ok = false; }
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr('fEmailErr'); markErr('fEmail'); ok = false; }
-  if (!aff) { showErr('fAffErr'); markErr('fAff'); ok = false; }
-  if (!subj) { showErr('fSubjectErr'); markErr('fSubject'); ok = false; }
-  if (!partType) { showErr('fPartErr'); ok = false; }
+function validateS1() {
+  clr(); var ok = true;
+  if (!document.getElementById('fName').value.trim()) { sE('eNm'); mE('fName'); ok = false; }
+  var em = document.getElementById('fEmail').value.trim();
+  if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { sE('eEm'); mE('fEmail'); ok = false; }
+  if (!document.getElementById('fPhone').value.trim()) { sE('ePh'); mE('fPhone'); ok = false; }
+  if (!document.getElementById('fAff').value.trim()) { sE('eAf'); mE('fAff'); ok = false; }
+  if (!partType) { sE('ePt'); ok = false; }
   return ok;
 }
-
 function validateNP() {
-  clrErr();
-  var ok = true;
-  if (!regCat) { showErr('fCatErr'); ok = false; }
-  if (!fileDataNP) { showErr('fFileNPErr'); ok = false; }
-  if (!document.getElementById('cfNP').checked) { showErr('fCfNPErr'); ok = false; }
+  clr(); var ok = true;
+  if (!regCat) { sE('eCt'); ok = false; }
+  if (!fileDataNP) { sE('eFnp'); ok = false; }
+  if (!document.getElementById('cfNP').checked) { sE('eCnp'); ok = false; }
   return ok;
 }
-
 function validatePR() {
-  clrErr();
-  var ok = true;
-  if (!fileDataPR) { showErr('fFilePRErr'); ok = false; }
-  if (!document.getElementById('cfPR').checked) { showErr('fCfPRErr'); ok = false; }
+  clr(); var ok = true;
+  if (!subType) { sE('eSt'); ok = false; }
+  if (!fileDataPR) { sE('eFpr'); ok = false; }
+  if (!document.getElementById('cfPR').checked) { sE('eCpr'); ok = false; }
   return ok;
 }
 
@@ -402,24 +335,27 @@ function validatePR() {
 function pickPart(type) {
   partType = type;
   document.querySelectorAll('#partCards .rc').forEach(function(c) { c.classList.remove('sel'); });
-  var radio = document.getElementById(type === 'presenter' ? 'rPres' : 'rPart');
-  radio.checked = true;
-  radio.closest('.rc').classList.add('sel');
+  var r = document.getElementById(type === 'presenter' ? 'rPres' : 'rPart');
+  r.checked = true; r.closest('.rc').classList.add('sel');
 }
-
 function pickCat(cat) {
   regCat = cat;
   document.querySelectorAll('#catCards .rc').forEach(function(c) { c.classList.remove('sel'); });
-  var radios = document.querySelectorAll('#catCards input[type="radio"]');
-  radios.forEach(function(r) {
+  document.querySelectorAll('#catCards input[type="radio"]').forEach(function(r) {
     if (r.value === cat) { r.checked = true; r.closest('.rc').classList.add('sel'); }
   });
 }
+function pickSubType(st) {
+  subType = st;
+  document.querySelectorAll('#subTypeCards .rc').forEach(function(c) { c.classList.remove('sel'); });
+  document.querySelectorAll('#subTypeCards input[type="radio"]').forEach(function(r) {
+    if (r.value === st) { r.checked = true; r.closest('.rc').classList.add('sel'); }
+  });
+}
 
-// ============ FILE UPLOAD ============
+// ============ FILE ============
 function onFile(input, type) {
-  var file = input.files[0];
-  if (!file) return;
+  var file = input.files[0]; if (!file) return;
   if (file.size > 10 * 1024 * 1024) { alert('File must be under 10MB.'); return; }
   var reader = new FileReader();
   reader.onload = function() {
@@ -439,69 +375,47 @@ function onFile(input, type) {
 
 // ============ SUBMIT ============
 function submit(btn) {
-  clrErr();
+  clr();
   if (partType === 'participant' && !validateNP()) return;
   if (partType === 'presenter' && !validatePR()) return;
-
   var url = getUrl();
-  if (!url) { alert('⚠️ Google Apps Script URL not configured.\nOpen Setup and paste your Web App URL.'); return; }
+  if (!url) { alert('Registration system is not configured. Please contact the committee.'); return; }
 
   var payload = {
     fullName: document.getElementById('fName').value.trim(),
     email: document.getElementById('fEmail').value.trim(),
+    phone: document.getElementById('fPhone').value.trim(),
     affiliation: document.getElementById('fAff').value.trim(),
-    subjectArea: document.getElementById('fSubject').value,
     participationType: partType === 'presenter' ? 'Oral Presenter' : 'Participant (Non-presenter)',
     registrationCategory: regCat || '-',
+    submissionType: subType || '-',
     abstractFileCode: '',
     confirmation: ''
   };
 
   if (partType === 'participant') {
     payload.confirmation = 'Non-presenting participant, payment completed';
-    if (fileDataNP) {
-      payload.fileBase64 = fileDataNP.base64;
-      payload.fileName = fileDataNP.name;
-      payload.fileType = fileDataNP.type;
-    }
+    if (fileDataNP) { payload.fileBase64 = fileDataNP.base64; payload.fileName = fileDataNP.name; payload.fileType = fileDataNP.type; }
   } else {
     payload.confirmation = 'Abstract submitted, awaiting review';
-    if (fileDataPR) {
-      payload.abstractFileCode = fileDataPR.name.replace('.docx', '');
-      payload.fileBase64 = fileDataPR.base64;
-      payload.fileName = fileDataPR.name;
-      payload.fileType = fileDataPR.type;
-    }
+    if (fileDataPR) { payload.abstractFileCode = fileDataPR.name.replace('.docx',''); payload.fileBase64 = fileDataPR.base64; payload.fileName = fileDataPR.name; payload.fileType = fileDataPR.type; }
   }
 
-  var origText = btn.textContent;
-  btn.textContent = 'Submitting...';
-  btn.disabled = true;
-
-  sendData(url, payload, function() {
-    goStep(3);
-    btn.textContent = origText;
-    btn.disabled = false;
-  });
+  var orig = btn.textContent; btn.textContent = 'Submitting...'; btn.disabled = true;
+  sendData(url, payload, function() { goStep(3); btn.textContent = orig; btn.disabled = false; });
 }
 
 // ============ RESET ============
 function resetForm() {
-  var savedUrl = document.getElementById('scriptUrl').value;
-  document.querySelectorAll('input[type="text"],input[type="email"]').forEach(function(el) { el.value = ''; });
+  document.querySelectorAll('input[type="text"],input[type="email"],input[type="tel"]').forEach(function(el) { el.value = ''; });
   document.querySelectorAll('input[type="radio"],input[type="checkbox"]').forEach(function(el) { el.checked = false; });
   document.querySelectorAll('.rc').forEach(function(c) { c.classList.remove('sel'); });
   document.querySelectorAll('.upz').forEach(function(z) { z.classList.remove('has'); });
-  document.querySelectorAll('.fn').forEach(function(f) { f.textContent = ''; });
-  document.getElementById('fSubject').selectedIndex = 0;
-  document.getElementById('scriptUrl').value = savedUrl;
-  partType = ''; regCat = ''; fileDataNP = null; fileDataPR = null;
-  clrErr();
-  goStep(1);
+  document.getElementById('fnNP').textContent = '';
+  document.getElementById('fnPR').textContent = '';
+  partType = ''; regCat = ''; subType = ''; fileDataNP = null; fileDataPR = null;
+  clr(); goStep(1);
 }
-
-// Init
-loadUrl();
 </script>
 </body>
 </html>
